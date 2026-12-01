@@ -1,5 +1,6 @@
 import os
 import logging
+
 from telegram import Update
 from telegram.ext import (
     Application,
@@ -7,28 +8,24 @@ from telegram.ext import (
     ContextTypes
 )
 
-logging.basicConfig(
-    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-    level=logging.INFO
-)
+logging.basicConfig(level=logging.INFO)
 
 TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
+WEBHOOK_URL = os.getenv("WEBHOOK_URL")
+WEBHOOK_PATH = os.getenv("WEBHOOK_PATH")
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    pesan = (
+    await update.message.reply_text(
         "🤖 SMARTCAR AI CLOUD V1\n\n"
         "Bot berhasil aktif!\n\n"
-        "Perintah tersedia:\n"
         "/status - Status server\n"
-        "/maju - Perintah maju\n"
-        "/mundur - Perintah mundur\n"
-        "/kiri - Perintah kiri\n"
-        "/kanan - Perintah kanan\n"
-        "/stop - Berhenti\n"
+        "/maju - Maju\n"
+        "/mundur - Mundur\n"
+        "/kiri - Belok kiri\n"
+        "/kanan - Belok kanan\n"
+        "/stop - Berhenti"
     )
-
-    await update.message.reply_text(pesan)
 
 
 async def status(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -41,9 +38,9 @@ async def status(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    perintah = update.message.text
+    cmd = update.message.text.split()[0].lower()
 
-    nama = {
+    commands = {
         "/maju": "MAJU",
         "/mundur": "MUNDUR",
         "/kiri": "BELOK KIRI",
@@ -51,19 +48,17 @@ async def command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "/stop": "BERHENTI"
     }
 
-    hasil = nama.get(perintah, "TIDAK DIKENAL")
+    result = commands.get(cmd, "TIDAK DIKENAL")
 
-    if perintah == "/stop":
-        pesan = "🛑 Perintah STOP diterima."
-    else:
-        pesan = f"📩 Perintah {hasil} diterima.\nBelum dikirim ke kendaraan."
-
-    await update.message.reply_text(pesan)
+    await update.message.reply_text(
+        f"📩 Perintah {result} diterima.\n"
+        "Belum dikirim ke kendaraan."
+    )
 
 
 def main():
-    if not TOKEN:
-        raise RuntimeError("TELEGRAM_BOT_TOKEN belum diatur!")
+    if not all([TOKEN, WEBHOOK_URL, WEBHOOK_PATH]):
+        raise RuntimeError("Konfigurasi Environment belum lengkap!")
 
     app = Application.builder().token(TOKEN).build()
 
@@ -73,9 +68,16 @@ def main():
     for cmd in ["maju", "mundur", "kiri", "kanan", "stop"]:
         app.add_handler(CommandHandler(cmd, command))
 
+    port = int(os.getenv("PORT", "10000"))
+
     print("SMARTCAR AI CLOUD V1 AKTIF")
 
-    app.run_polling()
+    app.run_webhook(
+        listen="0.0.0.0",
+        port=port,
+        url_path=WEBHOOK_PATH,
+        webhook_url=f"{WEBHOOK_URL}/{WEBHOOK_PATH}"
+    )
 
 
 if __name__ == "__main__":
